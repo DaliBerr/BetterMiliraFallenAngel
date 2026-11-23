@@ -1,4 +1,5 @@
 using System.Xml.Linq;
+using System.Xml;
 using BetterFallenAngel;
 using RimWorld;
 using RimWorld.Planet;
@@ -10,6 +11,31 @@ void Check(bool condition, string message)
     if (!condition) throw new Exception(message);
     passed++;
 }
+
+XmlNode RepairRewards(string questDef, string signal, string rewards)
+{
+    var doc = new XmlDocument();
+    doc.LoadXml($"<quest><id>7</id><root>{questDef}</root><parts><li><inSignal>{signal}</inSignal><thingDefs>{rewards}</thingDefs></li></parts></quest>");
+    XmlNode part = doc.SelectSingleNode("/quest/parts/li");
+    FallenAngelRewards.RepairMissingDefs(part);
+    string once = part.OuterXml;
+    FallenAngelRewards.RepairMissingDefs(part);
+    Check(part.OuterXml == once, "Reward repair must be idempotent");
+    return part;
+}
+
+const string brokenRewards = "<li><count>400</count></li><li><thingDef IsNull='True'/><count>10</count></li><li><count>30</count></li>";
+const string rewardSignal = "Quest7.pickupShipThing.SentSatisfied";
+XmlNode repaired = RepairRewards("BFA_FallenAngel_Accept", rewardSignal, brokenRewards);
+Check(repaired.SelectNodes("thingDefs/li/thingDef").Cast<XmlNode>().Select(n => n.InnerText)
+    .SequenceEqual(new[] { "Silver", "MedicineIndustrial", "Milira_SunPlateSteel" }), "Legacy BFA rewards must be valid before Scribe reads them");
+Check(repaired.SelectSingleNode("thingDefs/li[2]/thingDef").Attributes.Count == 0, "Def null marker must be removed");
+Check(RepairRewards("AnotherQuest", rewardSignal, brokenRewards).SelectSingleNode("thingDefs/li[1]/thingDef") == null,
+    "Reward migration must leave other quest definitions alone");
+Check(RepairRewards("BFA_FallenAngel_Accept", "Quest7.OtherSignal", brokenRewards).SelectSingleNode("thingDefs/li[1]/thingDef") == null,
+    "Reward migration must leave other drop parts alone");
+Check(RepairRewards("BFA_FallenAngel_Accept", rewardSignal, "<li><thingDef>Silver</thingDef><count>800</count></li>")
+    .SelectSingleNode("thingDefs/li/count").InnerText == "800", "Older valid reward preset must be preserved");
 
 (WorldComponent_BFA Component, Faction Milira) Setup(int goodwill, ExtendBool flag = ExtendBool.True,
     string playerName = "PlayerColony")
@@ -112,6 +138,32 @@ foreach (FallenAngelStoryState state in new[] { FallenAngelStoryState.Active, Fa
     var loaded = Load(Save(fixture.Component));
     Check(loaded.isUnlocked == ExtendBool.Unset, "Unmanaged diplomacy was claimed by BFA");
     Check(fixture.Milira.GoodwillWrites == 0, "Unmanaged diplomacy was modified");
+}
+
+// A shuttle passenger may keep player faction while stored as a world pawn.
+{
+    var fixture = Setup(35);
+    Pawn angel = new() { Faction = Faction.OfPlayer };
+    fixture.Component.managedAngel = angel;
+    fixture.Component.RegisterQuest(new Quest { id = 125, State = QuestState.Ongoing });
+    fixture.Component.suppressFADialog = true;
+    fixture.Component.MarkLeft(angel);
+
+    WorldComponent_BFA loaded = Load(Save(fixture.Component));
+    Check(loaded.storyState == FallenAngelStoryState.Left && loaded.suppressFADialog,
+        "The shuttle departure fixture did not preserve its saved outcome and dialog flag");
+    Check(loaded.managedAngel == null && loaded.questId == -1,
+        "Shuttle departure kept managing the departed angel");
+    Check(!loaded.ShouldRestorePermanentAngel(angel),
+        "Reload inferred permanent stay from a returned angel still in the player faction");
+
+    loaded.storyState = FallenAngelStoryState.None;
+    Check(loaded.ShouldRestorePermanentAngel(angel), "Legacy permanent stay inference was lost");
+    Check(!loaded.ShouldRestorePermanentAngel(new Pawn { Faction = fixture.Milira }),
+        "Legacy inference accepted a non-player pawn as staying");
+    loaded.storyState = FallenAngelStoryState.Permanent;
+    loaded.suppressFADialog = false;
+    Check(loaded.ShouldRestorePermanentAngel(angel), "An explicit permanent stay must survive reload");
 }
 
 // Explicit locks preserve base goodwill and keep native friendly exemptions.

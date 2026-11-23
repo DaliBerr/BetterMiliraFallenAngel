@@ -15,7 +15,7 @@ namespace BetterFallenAngel
 {
     public class CoreUtilities
     {
-        public static void FallenAngelQuestPopup(string text, Action A = null, Action B = null, string title = null)
+        public static Dialog_MessageBox FallenAngelQuestPopup(string text, Action A = null, Action B = null, string title = null)
         {
             Dialog_MessageBox dialog = new Dialog_MessageBox(
                 text,
@@ -27,6 +27,7 @@ namespace BetterFallenAngel
                 false,
                 null);
             Find.WindowStack.Add(dialog);
+            return dialog;
         }
 
         public static void PrepareInitialFallenAngel(Pawn pawn)
@@ -52,11 +53,24 @@ namespace BetterFallenAngel
         public static MiliraGameComponent_OverallControl MiliraControl
             => Current.Game?.GetComponent<MiliraGameComponent_OverallControl>();
 
+        internal static void TryRecoverPendingAngel(WorldComponent_BFA component)
+        {
+            if (component.storyState != FallenAngelStoryState.None || component.QuestActive) return;
+
+            Pawn angel = MiliraControl?.pawn;
+            if (angel == null || !angel.Spawned || angel.Dead || angel.kindDef?.defName != "Milira_FallenAngel") return;
+            if (component.managedAngel == angel && angel.health.hediffSet.HasHediff(FallenMiliraDefOf.Milira_FallenAngelAura)) return;
+
+            if (Find.QuestManager.QuestsListForReading.Any(q => q.root?.defName == "Milira_FallenAngel_ToChurch"
+                && (q.State == QuestState.NotYetAccepted || q.State == QuestState.Ongoing))) return;
+
+            PrepareInitialFallenAngel(angel);
+        }
+
         public static void ClaimAngelForBfa(Pawn pawn)
         {
             if (pawn == null) return;
 
-            WorldComponent_BFA.Instance?.RegisterInitialAngel(pawn);
             if (WorldComponent_BFA.Instance != null)
             {
                 WorldComponent_BFA.Instance.managedAngel = pawn;
@@ -181,6 +195,22 @@ namespace BetterFallenAngel
 
                 // Log.Message($"[BetterFallenAngel] FixLegacyQuest: 注入 QuestEnd(Success) 监听 StayEnd, questId={quest.id}");
             }
+
+            string shuttleSignal = $"Quest{quest.id}.QuestShuttle";
+            string shuttleSent = $"Quest{quest.id}.{FallenAngelRewards.ShuttleSentSignal}";
+            foreach (QuestPart_Delay delay in quest.PartsListForReading.OfType<QuestPart_Delay>())
+            {
+                if (delay.inSignalEnable == $"Quest{quest.id}.FA_Accept_Start")
+                    delay.inSignalDisable = shuttleSignal;
+            }
+            QuestPart_DropPods rewards = quest.PartsListForReading.OfType<QuestPart_DropPods>()
+                .FirstOrDefault(part => part.inSignal == shuttleSent);
+            if (rewards != null)
+            {
+                rewards.destroyItemsOnCleanup = false;
+                if (!quest.PartsListForReading.OfType<QuestPart_QuestEnd>().Any(end => end.inSignal == shuttleSent))
+                    quest.AddPart(new QuestPart_QuestEnd { inSignal = shuttleSent, outcome = QuestEndOutcome.Success });
+            }
         }
 
         /// <summary>
@@ -276,9 +306,11 @@ namespace BetterFallenAngel
         public static void ReconcileAfterLoad()
         {
             WorldComponent_BFA component = WorldComponent_BFA.Instance;
-            if (component == null) return;
+            if (component == null || component.storyState == FallenAngelStoryState.Left) return;
 
-            Quest quest = component.Quest;
+            Quest quest = component.Quest ?? Find.QuestManager.QuestsListForReading.LastOrDefault(q =>
+                q.root?.defName == FallenAngelRewards.QuestDefName
+                && (q.State == QuestState.NotYetAccepted || q.State == QuestState.Ongoing));
             FixLegacyQuest(quest);
 
             Pawn angel = FindManagedAngel(quest);
@@ -291,7 +323,14 @@ namespace BetterFallenAngel
                 && (quest.State == QuestState.NotYetAccepted || quest.State == QuestState.Ongoing))
             {
                 component.storyState = FallenAngelStoryState.Active;
+                component.Quest = quest;
                 ClaimAngelForBfa(angel);
+                if (quest.State == QuestState.NotYetAccepted && angel?.Spawned == true && !angel.Dead
+                    && quest.PartsListForReading.OfType<QuestPart_JoinPlayer>().Any(part => part.pawns.Contains(angel)))
+                {
+                    UnlockGoodWill(ExtendBool.True);
+                    quest.Accept(null);
+                }
                 TryAutoCloseLegacyAcceptQuest(quest);
                 return;
             }
@@ -305,8 +344,7 @@ namespace BetterFallenAngel
                 return;
             }
 
-            if (component.storyState == FallenAngelStoryState.Permanent
-                || component.suppressFADialog && angel.Faction == Faction.OfPlayer)
+            if (component.ShouldRestorePermanentAngel(angel))
             {
                 SyncPermanentAngel(angel);
             }
@@ -332,7 +370,7 @@ namespace BetterFallenAngel
         public static bool TryStartRejectQuest(Pawn fallenAngel)
         {
             var def = DefDatabase<QuestScriptDef>.GetNamedSilentFail("Milira_FallenAngel_ToChurch");
-            if (def == null || fallenAngel == null) return false;
+            if (def == null || fallenAngel == null || fallenAngel.Dead || !fallenAngel.Spawned) return false;
 
             bool alreadyExists = Find.QuestManager.QuestsListForReading
                 .Any(q => q != null
@@ -440,7 +478,7 @@ namespace BetterFallenAngel
                 DiaSubOptA2.link = BuildSubOptBNode();
 
 
-                var back = new DiaOption("Back".Translate());
+                var back = new DiaOption("BFA_CommunicatorBack".Translate());
                 back.linkLateBind = () => buildRootNode(); // 返回主菜单
                 subNodeA.options.Add(back);
 
@@ -465,7 +503,7 @@ namespace BetterFallenAngel
                 subSubNodeA.options.Add(DiaSubSubOptA1);
 
 
-                var back = new DiaOption("Back".Translate());
+                var back = new DiaOption("BFA_CommunicatorBack".Translate());
                 back.linkLateBind = () => BuildSubNode(); // 返回上一级菜单
                 subSubNodeA.options.Add(back);
 
@@ -485,7 +523,6 @@ namespace BetterFallenAngel
                     {
                         WorldComponent_BFA.Instance.suppressFADialog = true;
                         CoreUtilities.SendQuestSignals(WorldComponent_BFA.Instance.Quest, "QuestShuttle");
-                        CoreUtilities.SendQuestSignals(WorldComponent_BFA.Instance.Quest, "FA_Accept_LeaveAfter");
 
                         // SendQuestSignalBare("QuestShuttle");
                         // CoreUtilities.UnlockGoodWill(false);
@@ -496,7 +533,7 @@ namespace BetterFallenAngel
                 subSubNodeB.options.Add(DiaSubSubOptB1);
 
 
-                var back = new DiaOption("Back".Translate());
+                var back = new DiaOption("BFA_CommunicatorBack".Translate());
                 back.linkLateBind = () => BuildSubNode(); // 返回上一级菜单
                 subSubNodeB.options.Add(back);
 
@@ -520,7 +557,7 @@ namespace BetterFallenAngel
                 };
                 subSubSubNodeA.options.Add(DiaSubSubSubOptA1);
 
-                var back = new DiaOption("Back".Translate());
+                var back = new DiaOption("BFA_CommunicatorBack".Translate());
                 back.linkLateBind = () => BuildSubOptANode(); // 返回上一级菜单
                 subSubSubNodeA.options.Add(back);
 
@@ -689,20 +726,14 @@ namespace BetterFallenAngel
             if (quest == null || quest.State != QuestState.Ongoing) return false;
             if (WorldComponent_BFA.Instance == null) return false;
 
-            // 玩家点过通讯器“留下”选项时会设置 true :contentReference[oaicite:3]{index=3}
             if (!WorldComponent_BFA.Instance.suppressFADialog) return false;
 
+            string startSignal = $"Quest{quest.id}.FA_Accept_Start";
+            if (quest.PartsListForReading.OfType<QuestPart_Delay>()
+                .Any(part => part.inSignalEnable == startSignal && part.State == QuestPartState.Disabled)) return false;
+
             string nsLeaveAfter = $"Quest{quest.id}.FA_Accept_LeaveAfter";
-            string nsStayEnd = $"Quest{quest.id}.FA_Accept_StayEnd";
-
-            // Log.Message($"[BetterMiliraFallenAngel] Legacy quest auto-close: replay signal {nsLeaveAfter}");
             Find.SignalManager.SendSignal(new Signal(nsLeaveAfter));
-
-            if (quest.State == QuestState.Ongoing)
-            {
-                // Log.Message($"[BetterMiliraFallenAngel] Legacy quest auto-close: replay signal {nsStayEnd}");
-                Find.SignalManager.SendSignal(new Signal(nsStayEnd));
-            }
 
             QuestPart_FinalizePermanentStay finalize = quest.PartsListForReading
                 .OfType<QuestPart_FinalizePermanentStay>()
@@ -731,12 +762,7 @@ namespace BetterFallenAngel
             /// </summary>
             public override void Notify_QuestSignalReceived(Signal signal)
             {
-                if (signal.tag != inSignal) 
-                {
-                    // Log.Warning("[BetterMiliraFallenAngel] QuestPart_FinalizePermanentStay received unexpected signal: " + signal.tag);
-                    return;
-                }
-                if (completed) return;
+                if (signal.tag != inSignal || completed || pawn == null || pawn.Dead) return;
 
                 TryDetachFromQuestParts();
                 CoreUtilities.SyncPermanentAngel(pawn);

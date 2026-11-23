@@ -8,6 +8,8 @@
 
     <targetRequired>false</targetRequired>
     <hostile>false</hostile>
+    <displayGizmoWhileUndrafted>true</displayGizmoWhileUndrafted>
+    <disableGizmoWhileUndrafted>false</disableGizmoWhileUndrafted>
     <cooldownTicksRange>600</cooldownTicksRange>  
 
     <verbProperties>

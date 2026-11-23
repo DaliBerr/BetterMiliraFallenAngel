@@ -15,7 +15,8 @@ namespace BetterFallenAngel.Startup
             }
 
             var harmony = new Harmony("Aquin.BetterMiliraFallenAngel");
-            PatchSafely(harmony, typeof(Patches.Patch_FallenAngel_GeneratePawnNewTemp));
+            PatchSafely(harmony, typeof(Patches.Patch_FallenAngel_AddSpawnPawnQuestParts));
+            PatchSafely(harmony, typeof(Patches.Patch_FallenAngel_LoadDropRewards));
             PatchSafely(harmony, typeof(Patches.Patch_Game_LoadGame));
             PatchSafely(harmony, typeof(Patches.Patch_MiliraPermanentEnemyStatus));
             PatchSafely(harmony, typeof(Patches.Patch_MiliraPermanentEnemies));

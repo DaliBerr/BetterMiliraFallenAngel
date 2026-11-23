@@ -7,7 +7,7 @@
   <label>Cradol Communicator</label>
   <description>A simple communication device. Using Milira's encryption algorithm, it attempts to connect to the far-off Sky City.</description>
   <CommunicatorDisconnected>【Signal lost】Nothing but dead silence...</CommunicatorDisconnected>
-  <Close>Close terminal</Close>
+  <BFA_CloseTerminal>Close terminal</BFA_CloseTerminal>
   <R_text>【Accessing encrypted channel...】【Connection established】</R_text>
   <R_OptA>We found a badly injured Milira on the surface. She taught us how to access this channel.</R_OptA>
   <R_Cancel>(Hang up) Sorry, wrong channel.</R_Cancel>
@@ -37,6 +37,6 @@
   <Milira_FallenAngel_Leave_Title>Angel departs</Milira_FallenAngel_Leave_Title>
   <Milira_FallenAngel_Leave_Desc>Unable to reach Cradol no matter what, [PAWN] falls into deep despair. She decides to set out alone in search of a way home.
         Before leaving, she bows deeply to you as a final farewell.</Milira_FallenAngel_Leave_Desc>
-  <Back>Back</Back>
+  <BFA_CommunicatorBack>Back</BFA_CommunicatorBack>
 
 </LanguageData>

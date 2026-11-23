@@ -28,6 +28,8 @@ dotnet run --project Tests/Compatibility/Compatibility.csproj -c Release
 
 直接使用 dotnet build 时，可用 `-p:RimWorldManagedPath=...`、`-p:MiliraAssemblyPath=...` 和 `-p:HarmonyAssemblyPath=...` 覆盖路径。编译产物只复制本 Mod 的 DLL，不打包游戏或其他 Mod 的依赖。
 
+使用两版最新依赖时，可向 `build.ps1` 传入 `-RimWorld16ManagedPath`、`-RimWorld17ManagedPath` 和 `-MiliraAssemblyPath`。运行兼容性检查时，可在 `--` 后依次传入仓库、1.7 程序集目录、1.6 程序集目录和 Milira DLL 的路径，检查同一组依赖。
+
 编译并部署到本机：
 
 ```powershell

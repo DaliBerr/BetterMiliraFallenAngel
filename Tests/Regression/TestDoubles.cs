@@ -97,6 +97,7 @@ namespace RimWorld.Planet
         public WorldComponent(World world) { }
         public virtual void ExposeData() { }
         public virtual void FinalizeInit(bool fromLoad) { }
+        public virtual void WorldComponentTick() { }
     }
 }
 
@@ -127,7 +128,10 @@ namespace Verse
         public static RimWorld.FactionManager FactionManager;
         public static RimWorld.GoodwillSituationManager GoodwillSituationManager;
         public static RimWorld.QuestManager QuestManager;
+        public static TickManager TickManager;
     }
+
+    public class TickManager { public int TicksGame; }
 
     public static class DefDatabase<T> where T : RimWorld.FactionDef
     {
@@ -167,5 +171,13 @@ namespace Verse
             else if (Scribe.mode == LoadSaveMode.LoadingVars)
                 pawn = Scribe.Pawns.GetValueOrDefault(Scribe.Data.Element(label)?.Value ?? "null");
         }
+    }
+}
+
+namespace BetterFallenAngel
+{
+    internal static class CoreUtilities
+    {
+        internal static void TryRecoverPendingAngel(WorldComponent_BFA component) { }
     }
 }

@@ -9,13 +9,25 @@ namespace BetterFallenAngel
 {
     public static class Patches
     {
-        [HarmonyPatch(typeof(QuestNode_Root_FallenAngel), nameof(QuestNode_Root_FallenAngel.GeneratePawn_NewTemp))]
-        public static class Patch_FallenAngel_GeneratePawnNewTemp
+        [HarmonyPatch(typeof(QuestNode_Root_FallenAngel), "AddSpawnPawnQuestParts")]
+        public static class Patch_FallenAngel_AddSpawnPawnQuestParts
         {
             [HarmonyPostfix]
-            public static void Postfix(Pawn __result)
+            public static void Postfix(Quest quest, Pawn pawn)
             {
-                CoreUtilities.PrepareInitialFallenAngel(__result);
+                if (quest.root?.defName == "Milira_FallenAngel_Drop")
+                    CoreUtilities.PrepareInitialFallenAngel(pawn);
+            }
+        }
+
+        [HarmonyPatch(typeof(QuestPart_DropPods), nameof(QuestPart_DropPods.ExposeData))]
+        public static class Patch_FallenAngel_LoadDropRewards
+        {
+            [HarmonyPrefix]
+            public static void Prefix()
+            {
+                if (Scribe.mode == LoadSaveMode.LoadingVars)
+                    FallenAngelRewards.RepairMissingDefs(Scribe.loader.curXmlParent);
             }
         }
 
@@ -76,11 +88,17 @@ namespace BetterFallenAngel
         [HarmonyPatch(typeof(Quest), nameof(Quest.End))]
         public static class Patch_Quest_End
         {
+            [HarmonyPrefix]
+            public static void Prefix(Quest __instance, out bool __state)
+            {
+                __state = !__instance.Historical;
+            }
+
             [HarmonyPostfix]
-            public static void Postfix(Quest __instance, QuestEndOutcome outcome)
+            public static void Postfix(Quest __instance, QuestEndOutcome outcome, bool __state)
             {
                 WorldComponent_BFA component = WorldComponent_BFA.Instance;
-                if (__instance == null || component == null || component.Quest != __instance) return;
+                if (!__state || component == null || component.Quest != __instance) return;
 
                 CoreUtilities.QuestPart_FinalizePermanentStay finalize = __instance.PartsListForReading
                     .Find(part => part is CoreUtilities.QuestPart_FinalizePermanentStay)
@@ -92,10 +110,7 @@ namespace BetterFallenAngel
                     return;
                 }
 
-                if (outcome != QuestEndOutcome.Success)
-                {
-                    CoreUtilities.MarkAngelLeft(component.managedAngel);
-                }
+                CoreUtilities.MarkAngelLeft(component.managedAngel);
             }
         }
 

@@ -8,7 +8,7 @@
     <description>一台简易的通讯装置。利用米莉拉提供的加密算法，尝试连接那座遥不可及的天空之城。</description>
 
     <CommunicatorDisconnected>【信号丢失】信号仅是一片死寂……</CommunicatorDisconnected>
-    <Close>关闭终端</Close>
+    <BFA_CloseTerminal>关闭终端</BFA_CloseTerminal>
 
     <R_text>【正在接入加密频道...】【连接建立成功】</R_text>
     <R_OptA>我们在地面发现了一名重伤的米莉拉，是她教我们接入这个频道的。</R_OptA>
@@ -63,5 +63,5 @@
         临行前，她向你深深鞠了一躬，作为最后的道别。
     </Milira_FallenAngel_Leave_Desc>
 
-    <Back>返回上级选项</Back>
+    <BFA_CommunicatorBack>返回上级选项</BFA_CommunicatorBack>
 </LanguageData>

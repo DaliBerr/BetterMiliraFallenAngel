@@ -47,6 +47,7 @@ namespace BetterFallenAngel
         private int lastTick;
         private int cooldownUntil;
         private HashSet<int> affectedPawnIds = new HashSet<int>();
+        private Dialog_MessageBox pendingChoice;
 
         public override void CompExposeData()
         {
@@ -61,18 +62,25 @@ namespace BetterFallenAngel
 
         public override void CompPostTick(ref float severityAdjustment)
         {
-            base.CompPostTick(ref severityAdjustment);
+            CheckProximity();
+        }
+
+        public override void CompPostTickInterval(ref float severityAdjustment, int delta)
+        {
+            CheckProximity();
+        }
+
+        private void CheckProximity()
+        {
             var pawn = parent.pawn;
-            if (pawn == null || !pawn.Spawned || pawn.Map == null) return;
+            if (pawn == null || pawn.Dead || !pawn.Spawned) return;
+            if (pendingChoice != null && Find.WindowStack.IsOpen(pendingChoice)) return;
 
             int cur = Find.TickManager.TicksGame;
             if (cur - lastTick < Props.tickInterval) return;
             lastTick = cur;
 
             if (cur < cooldownUntil) return;
-
-            // 只在 FallenAngel 自身活着且非下地图时生效
-            if (pawn.Dead || pawn.Downed && pawn.MapHeld == null) return;
 
             // 获取候选目标
             var candidates = GetCandidates(pawn);
@@ -86,21 +94,8 @@ namespace BetterFallenAngel
 
                 if (!affectedPawnIds.Contains(p.thingIDNumber))
                 {
-                    // 命中！
                     ApplyEffects(pawn, p);
-
-                    affectedPawnIds.Add(p.thingIDNumber);
-
-                    if (Props.oneShot)
-                    {
-                        pawn.health.RemoveHediff(parent);
-                        return;
-                    }
-                    else if (Props.cooldownTicks > 0)
-                    {
-                        cooldownUntil = cur + Props.cooldownTicks;
-                        break; // 这次扫描只触发一次
-                    }
+                    return;
                 }
             }
         }
@@ -113,28 +108,15 @@ namespace BetterFallenAngel
 
         private void ApplyEffects(Pawn sourceFallenAngel, Pawn target)
         {
-            // 1) 施加 hediff（示例）
-            if (Props.applyHediffDef != null)
-            {
-                var h = HediffMaker.MakeHediff(Props.applyHediffDef, target);
-                target.health.AddHediff(h);
-            }
-            
-            CoreUtilities.FallenAngelQuestPopup("Milira_FallenAngel_Action_Desc".Translate(target.LabelShortCap),
+            pendingChoice = CoreUtilities.FallenAngelQuestPopup("Milira_FallenAngel_Action_Desc".Translate(target.LabelShortCap),
                 A: () =>
                 {
-                    if (!string.IsNullOrEmpty(Props.sendSignalTagA))
-                    {
-                        var sig = new Signal(Props.sendSignalTagA);
-                        sig.args.Add("SUBJECT", target);
-                        sig.args.Add("SOURCE", sourceFallenAngel);
-                        Find.SignalManager.SendSignal(sig);
-                    }
-                    if (!StartFallenAngelQuest("BFA_FallenAngel_Accept", sourceFallenAngel, target))
+                    if (!StartFallenAngelQuest(sourceFallenAngel, target))
                     {
                         Messages.Message("[BetterMiliraFallenAngel] Failed to start Fallen Angel quest.", MessageTypeDefOf.RejectInput, false);
                         return;
                     }
+                    FinishChoice(sourceFallenAngel, target, Props.sendSignalTagA);
 
                     var label = !string.IsNullOrEmpty(Props.AcceptLabelKey) ? Props.AcceptLabelKey.Translate() : "Milira_FallenAngel_Action_A".Translate();
                     var text = !string.IsNullOrEmpty(Props.AcceptTextKey) ? Props.AcceptTextKey.Translate(target.Named("PAWN"), sourceFallenAngel.Named("SOURCE")) : "Milira_FallenAngel_Action_A_Desc".Translate(target.LabelShortCap);
@@ -144,20 +126,12 @@ namespace BetterFallenAngel
                 },
                 B: () =>
                 {
-                    if (!string.IsNullOrEmpty(Props.sendSignalTagB))
-                    {
-                        var sig = new Signal(Props.sendSignalTagB);
-                        sig.args.Add("SUBJECT", target);
-                        sig.args.Add("SOURCE", sourceFallenAngel);
-                        Find.SignalManager.SendSignal(sig);
-                    }
-
-                    // StartFallenAngelQuest("BFA_FallenAngel_Reject", sourceFallenAngel, target);
                     if (!CoreUtilities.TryStartRejectQuest(sourceFallenAngel))
                     {
                         Messages.Message("[BetterMiliraFallenAngel] Failed to start Milira church quest.", MessageTypeDefOf.RejectInput, false);
                         return;
                     }
+                    FinishChoice(sourceFallenAngel, target, Props.sendSignalTagB);
                     var label = !string.IsNullOrEmpty(Props.RejectLabelKey) ? Props.RejectLabelKey.Translate() : "Milira_FallenAngel_Action_B".Translate();
                     var text = !string.IsNullOrEmpty(Props.RejectTextKey) ? Props.RejectTextKey.Translate(target.Named("PAWN"), sourceFallenAngel.Named("SOURCE")) : "Milira_FallenAngel_Action_B_Desc".Translate(target.LabelShortCap);
                     Find.LetterStack.ReceiveLetter(label, text, LetterDefOf.NegativeEvent, new LookTargets(target, sourceFallenAngel));
@@ -168,20 +142,27 @@ namespace BetterFallenAngel
         }
 
 
-        private static bool StartFallenAngelQuest(string questDefName, Pawn fallenAngel, Pawn subject)
+        private void FinishChoice(Pawn angel, Pawn subject, string signalTag)
         {
-            var def = DefDatabase<QuestScriptDef>.GetNamedSilentFail(questDefName);
-            if (def == null || fallenAngel == null) return false;
-            if (WorldComponent_BFA.Instance?.QuestActive == true) return false;
+            affectedPawnIds.Add(subject.thingIDNumber);
+            cooldownUntil = Find.TickManager.TicksGame + Props.cooldownTicks;
+            if (Props.applyHediffDef != null && !subject.health.hediffSet.HasHediff(Props.applyHediffDef))
+                subject.health.AddHediff(Props.applyHediffDef);
+            if (Props.oneShot) angel.health.RemoveHediff(parent);
 
-            var map = fallenAngel?.Map ?? Find.CurrentMap;
-            if (map == null) return false;
+            if (signalTag.NullOrEmpty()) return;
+            var signal = new Signal(signalTag);
+            signal.args.Add("SUBJECT", subject);
+            signal.args.Add("SOURCE", angel);
+            Find.SignalManager.SendSignal(signal);
+        }
 
-            Milira.MiliraGameComponent_OverallControl control = CoreUtilities.MiliraControl;
-            Pawn previousPawn = control?.pawn;
-            Pawn previousPawnInColony = control?.pawnInColony;
-            bool previousChurchFlag = control?.canSendChurchFirstTime ?? false;
-            FallenAngelStoryState previousState = WorldComponent_BFA.Instance?.storyState ?? FallenAngelStoryState.None;
+        private static bool StartFallenAngelQuest(Pawn fallenAngel, Pawn subject)
+        {
+            var def = DefDatabase<QuestScriptDef>.GetNamedSilentFail(FallenAngelRewards.QuestDefName);
+            WorldComponent_BFA component = WorldComponent_BFA.Instance;
+            Map map = fallenAngel?.Map;
+            if (def == null || component == null || component.QuestActive || map == null || fallenAngel.Dead) return false;
 
             var slate = new Slate();
             slate.Set("fallenAngel", fallenAngel);
@@ -190,44 +171,15 @@ namespace BetterFallenAngel
             slate.Set("points", StorytellerUtility.DefaultThreatPointsNow(map)); // 给战斗事件用
             slate.Set("playerFaction", Faction.OfPlayer);
 
-            try
-            {
-                var quest = QuestUtility.GenerateQuestAndMakeAvailable(def, slate);
-                if (quest == null)
-                {
-                    RestoreMiliraState(control, previousPawn, previousPawnInColony, previousChurchFlag, previousState);
-                    return false;
-                }
-                CoreUtilities.ClaimAngelForBfa(fallenAngel);
-                QuestUtility.SendLetterQuestAvailable(quest);
-                return true;
-            }
-            catch (Exception ex)
-            {
-                RestoreMiliraState(control, previousPawn, previousPawnInColony, previousChurchFlag, previousState);
-                Log.Error("[BetterMiliraFallenAngel] Failed to generate acceptance quest: " + ex);
-                return false;
-            }
-        }
+            Quest quest = QuestGen.Generate(def, slate);
+            if (quest == null || !quest.PartsListForReading.Exists(part => part is QuestPart_JoinPlayer)) return false;
 
-        private static void RestoreMiliraState(
-            Milira.MiliraGameComponent_OverallControl control,
-            Pawn previousPawn,
-            Pawn previousPawnInColony,
-            bool previousChurchFlag,
-            FallenAngelStoryState previousState)
-        {
-            if (control != null)
-            {
-                control.pawn = previousPawn;
-                control.pawnInColony = previousPawnInColony;
-                control.canSendChurchFirstTime = previousChurchFlag;
-            }
-            if (WorldComponent_BFA.Instance != null)
-            {
-                WorldComponent_BFA.Instance.storyState = previousState;
-                WorldComponent_BFA.Instance.Quest = null;
-            }
+            CoreUtilities.ClaimAngelForBfa(fallenAngel);
+            component.RegisterQuest(quest);
+            CoreUtilities.UnlockGoodWill(ExtendBool.True);
+            Find.QuestManager.Add(quest);
+            if (quest.State == QuestState.NotYetAccepted) quest.Accept(subject);
+            return true;
         }
 
     }

@@ -47,6 +47,13 @@ namespace BetterFallenAngel
             base.FinalizeInit(fromLoad);
             if (fromLoad) MiliraDiplomacy.Restore(this);
         }
+
+        public override void WorldComponentTick()
+        {
+            if (storyState == FallenAngelStoryState.None && Find.TickManager.TicksGame % 120 == 0)
+                CoreUtilities.TryRecoverPendingAngel(this);
+        }
+
         public Quest Quest
         {
             get
@@ -65,7 +72,8 @@ namespace BetterFallenAngel
 
         public Quest GetQuest(int id)
         {
-            var quests = Find.QuestManager.QuestsListForReading;
+            var quests = Find.QuestManager?.QuestsListForReading;
+            if (quests == null) return null;
             foreach (var q in quests)
             {
                 if (q.id == id) return q;
@@ -99,6 +107,12 @@ namespace BetterFallenAngel
             managedAngel = pawn;
             storyState = FallenAngelStoryState.Permanent;
             suppressFADialog = true;
+        }
+
+        internal bool ShouldRestorePermanentAngel(Pawn pawn)
+        {
+            return storyState == FallenAngelStoryState.Permanent
+                || (storyState == FallenAngelStoryState.None && suppressFADialog && pawn?.Faction?.IsPlayer == true);
         }
 
         public void MarkRejected(Pawn pawn)

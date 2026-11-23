@@ -99,7 +99,8 @@ namespace BetterFallenAngel
             var playerPawns = map?.mapPawns?.FreeColonistsAndPrisonersSpawned ?? new List<Pawn>();
             bool hasMarked = playerPawns.Any(p => p.health?.hediffSet?.HasHediff(FallenMiliraDefOf.Milira_FallenAngelMark) == true);
 
-            if (hasMarked && !WorldComponent_BFA.Instance.suppressFADialog)
+            if (hasMarked && WorldComponent_BFA.Instance?.Quest?.State == QuestState.Ongoing
+                && !WorldComponent_BFA.Instance.suppressFADialog)
             {
                 
                 root = new CoreUtilities.CommunicatorDialog().buildRootNode();
@@ -111,7 +112,7 @@ namespace BetterFallenAngel
             else
             {
                 root = new DiaNode("CommunicatorDisconnected".Translate());
-                var DiaRootCancel = new DiaOption("Close".Translate())
+                var DiaRootCancel = new DiaOption("BFA_CloseTerminal".Translate())
                 {
                     action = () =>
                     {

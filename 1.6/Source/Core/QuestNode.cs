@@ -98,12 +98,8 @@ namespace BetterFallenAngel
             Slate slate = QuestGen.slate;
             
             
-            WorldComponent_BFA.Instance.RegisterQuest(quest, null);
-            int id = quest.id;
             Pawn fallenAngel = slate.Get<Pawn>("fallenAngel");
-            slate.Set("fallenAngel", fallenAngel);
 
-            Pawn subject = slate.Get<Pawn>("subject"); 
             Map map = slate.Get<Map>("map");
 
             if (fallenAngel == null || map == null)
@@ -140,8 +136,6 @@ namespace BetterFallenAngel
                 null
             );
 
-            CoreUtilities.UnlockGoodWill(ExtendBool.True);
-
             var rel = new QuestPart_FactionGoodwillChange
             {
                 inSignal = startSignal,
@@ -165,7 +159,7 @@ namespace BetterFallenAngel
             var delay = new QuestPart_Delay
             {
                 inSignalEnable = startSignal,
-
+                inSignalDisable = $"Quest{quest.id}.QuestShuttle",
                 delayTicks = leaveAfterTicks,
             };
             delay.outSignalsCompleted.Add(leaveSignal);
@@ -281,12 +275,6 @@ namespace BetterFallenAngel
     {
         public string mapSlateKey = "map";
 
-        private List<ThingDefCountClass> rewards = new List<ThingDefCountClass>()
-        {
-            new ThingDefCountClass(ThingDefOf.Silver, 400),
-            new ThingDefCountClass(ThingDefOf.MedicineIndustrial, 10),
-            new ThingDefCountClass(MiliraDefOf.Milira_SunPlateSteel,30),
-        };
         protected override void RunInt()
         {
             Quest quest = QuestGen.quest;
@@ -296,9 +284,9 @@ namespace BetterFallenAngel
 
             var dropPods = new QuestPart_DropPods
             {
-                inSignal = $"Quest{quest.id}.pickupShipThing.SentSatisfied", // 何时空投
+                inSignal = $"Quest{quest.id}.{FallenAngelRewards.ShuttleSentSignal}",
                 // outSignalResult = QuestGen.GenerateNewSignal("FA_Accept_Reward_Dropped"), // 空投完成
-                mapParent = slate.Get<Map>("map")?.Parent, 
+                mapParent = map?.Parent,
                 dropSpot = IntVec3.Invalid,       
                 useTradeDropSpot = true,          
                 joinPlayer = false,               
@@ -307,12 +295,18 @@ namespace BetterFallenAngel
                 allowFogged = false,
                 sendStandardLetter = true,       
                 customLetterLabel = "RewardsDelivered".Translate(),
-                faction = Faction.OfPlayer
+                faction = Faction.OfPlayer,
+                destroyItemsOnCleanup = false
             };
-            // 组装要空投的物品堆
-            dropPods.thingDefs = rewards;
+
+            foreach (var item in FallenAngelRewards.Items)
+            {
+                ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(item.DefName);
+                if (def != null) dropPods.thingDefs.Add(new ThingDefCountClass(def, item.Count));
+            }
 
             quest.AddPart(dropPods);
+            quest.AddPart(new QuestPart_QuestEnd { inSignal = dropPods.inSignal, outcome = QuestEndOutcome.Success });
         }
 
         protected override bool TestRunInt(Slate slate)

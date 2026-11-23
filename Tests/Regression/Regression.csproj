@@ -8,5 +8,6 @@
     <Compile Include="../../1.6/Source/Core/MiliraDiplomacy.cs" Link="Production/MiliraDiplomacy.cs" />
     <Compile Include="../../1.6/Source/Core/PawnMembership.cs" Link="Production/PawnMembership.cs" />
     <Compile Include="../../1.6/Source/Core/WorldConponent.cs" Link="Production/WorldConponent.cs" />
+    <Compile Include="../../1.6/Source/Core/FallenAngelRewards.cs" Link="Production/FallenAngelRewards.cs" />
   </ItemGroup>
 </Project>

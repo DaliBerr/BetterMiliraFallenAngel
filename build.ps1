@@ -3,13 +3,26 @@ param(
     [string]$Version = 'All',
     [string]$Configuration = 'Release',
     [switch]$Deploy,
-    [string]$RimWorldPath = 'C:\Program Files (x86)\Steam\steamapps\common\RimWorld'
+    [string]$RimWorldPath = 'C:\Program Files (x86)\Steam\steamapps\common\RimWorld',
+    [string]$RimWorld16ManagedPath,
+    [string]$RimWorld17ManagedPath,
+    [string]$MiliraAssemblyPath
 )
 
 $ErrorActionPreference = 'Stop'
 $versions = if ($Version -eq 'All') { @('1.6', '1.7') } else { @($Version) }
 foreach ($modVersion in $versions) {
-    & dotnet build "$PSScriptRoot\$modVersion\Source\BetterMiliraFallenAngel.csproj" -c $Configuration "-p:RimWorldPath=$RimWorldPath" --nologo
+    $buildOptions = @("-p:RimWorldPath=$RimWorldPath")
+    if ($RimWorld16ManagedPath -and $modVersion -eq '1.6') {
+        $buildOptions += "-p:RimWorldManagedPath=$RimWorld16ManagedPath"
+    }
+    if ($RimWorld17ManagedPath -and $modVersion -eq '1.7') {
+        $buildOptions += "-p:RimWorldManagedPath=$RimWorld17ManagedPath"
+    }
+    if ($MiliraAssemblyPath) {
+        $buildOptions += "-p:MiliraAssemblyPath=$MiliraAssemblyPath"
+    }
+    & dotnet build "$PSScriptRoot\$modVersion\Source\BetterMiliraFallenAngel.csproj" -c $Configuration @buildOptions --nologo
     if ($LASTEXITCODE -ne 0) { throw "RimWorld $modVersion build failed." }
 }
 
