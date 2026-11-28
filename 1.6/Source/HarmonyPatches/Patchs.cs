@@ -39,6 +39,7 @@ namespace BetterFallenAngel
             {
                 if (WorldComponent_BFA.Instance == null) return;
 
+                FallenAngelShuttleLetters.RestoreSavedLetters();
                 MiliraDiplomacy.Restore(WorldComponent_BFA.Instance);
                 CoreUtilities.ReconcileAfterLoad();
             }

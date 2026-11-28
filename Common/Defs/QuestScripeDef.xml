@@ -26,10 +26,9 @@
                   </parms>
                 </li>
 
-                <!-- 用 Keyed 键 -->
                 <li Class="QuestNode_Letter">
-                  <label>BFA_FA_Accept_ShuttleArrived_Label</label>
-                  <text>BFA_FA_Accept_ShuttleArrived_Text</text>
+                  <label TKey="ShuttleArrivedLabel">Recovery shuttle arrived</label>
+                  <text TKey="ShuttleArrivedText">The recovery shuttle dispatched by Cradol has landed. They demand you hand over the Milira immediately. Load the designated pawn onto the ship.</text>
                   <lookTargets>$pickupShipThing</lookTargets>
                 </li>
 
@@ -43,8 +42,8 @@
           <node Class="QuestNode_Sequence">
             <nodes>
               <li Class="QuestNode_Letter">
-                <label>BFA_FA_Accept_Destroyed_Label</label>
-                <text>BFA_FA_Accept_Destroyed_Text</text>
+                <label TKey="ShuttleDestroyedLabel">Recovery shuttle destroyed</label>
+                <text TKey="ShuttleDestroyedText">The shuttle responsible for retrieving the Milira has been destroyed. Cradol has cut the comms. Quest failed.</text>
               </li>
               <li Class="QuestNode_End">
                 <outcome>Fail</outcome>

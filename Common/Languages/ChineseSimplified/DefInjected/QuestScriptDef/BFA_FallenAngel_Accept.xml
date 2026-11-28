@@ -4,6 +4,11 @@
   <!-- QuestScriptDef: BFA_FallenAngel_Accept -->
   <BFA_FallenAngel_Accept.label>堕天使 — 接纳</BFA_FallenAngel_Accept.label>
 
+  <BFA_FallenAngel_Accept.ShuttleArrivedLabel.slateRef>接送飞船抵达</BFA_FallenAngel_Accept.ShuttleArrivedLabel.slateRef>
+  <BFA_FallenAngel_Accept.ShuttleArrivedText.slateRef>卡利多派出的回收穿梭机已降落。他们要求立刻交出那名米莉拉，请将指定对象装载上船。</BFA_FallenAngel_Accept.ShuttleArrivedText.slateRef>
+  <BFA_FallenAngel_Accept.ShuttleDestroyedLabel.slateRef>回收船被击毁</BFA_FallenAngel_Accept.ShuttleDestroyedLabel.slateRef>
+  <BFA_FallenAngel_Accept.ShuttleDestroyedText.slateRef>负责接送米莉拉的穿梭机已被摧毁。卡利多切断了通讯，任务失败。</BFA_FallenAngel_Accept.ShuttleDestroyedText.slateRef>
+
   <!-- 覆盖英文的描述规则（如果你的原文件在 RulePacks 中写了英文，这里可替换为中文） -->
   <BFA_FallenAngel_Accept.questDescriptionRules.rulesStrings.0>questDescription->一位来自天空的米莉拉天使坠落在了这里。她洁白的羽翼沾满尘土，微弱的呼吸声在寂静中显得格外刺耳。她的生命之火即将熄灭，我们该怎么做？</BFA_FallenAngel_Accept.questDescriptionRules.rulesStrings.0>
 

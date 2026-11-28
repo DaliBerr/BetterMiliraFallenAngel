@@ -76,6 +76,32 @@ Check(communicator.Element("comps").Elements("li").Any(comp =>
     && (string)comp.Element("abilityDef") == communicatorAbility),
     "The communicator must still grant its ability on equip");
 
+XElement rescueQuest = XDocument.Load(Path.Combine(repo, "Common/Defs/QuestScripeDef.xml")).Root.Element("QuestScriptDef");
+string questDefName = (string)rescueQuest.Element("defName");
+string languages = Path.Combine(repo, "Common/Languages");
+XElement translatedQuest = XDocument.Load(Path.Combine(languages,
+    "ChineseSimplified/DefInjected/QuestScriptDef/BFA_FallenAngel_Accept.xml")).Root;
+XElement chineseLegacy = XDocument.Load(Path.Combine(languages, "ChineseSimplified/Keyed/zh-cn.xml")).Root;
+XElement englishLegacy = XDocument.Load(Path.Combine(languages, "English/Keyed/en-us_from_zh-cn.xml")).Root;
+foreach (var (signal, translationKey, legacyKey) in new[] {
+    ("QuestShuttle", "ShuttleArrived", "BFA_FA_Accept_ShuttleArrived"),
+    ("pickupShipThing.Destroyed", "ShuttleDestroyed", "BFA_FA_Accept_Destroyed") })
+{
+    XElement signalNode = rescueQuest.Descendants("li").Single(node => (string)node.Element("inSignal") == signal);
+    XElement letter = signalNode.Descendants("li").Single(node => (string)node.Attribute("Class") == "QuestNode_Letter");
+    foreach (var (field, suffix) in new[] { ("label", "Label"), ("text", "Text") })
+    {
+        XElement entry = letter.Element(field);
+        string english = (string)englishLegacy.Element($"{legacyKey}_{suffix}");
+        string chinese = (string)chineseLegacy.Element($"{legacyKey}_{suffix}");
+        Check(!string.IsNullOrWhiteSpace(english) && (string)entry == english
+            && (string)entry.Attribute("TKey") == translationKey + suffix, $"Invalid English shuttle letter {signal}/{field}");
+        Check(!string.IsNullOrWhiteSpace(chinese)
+            && (string)translatedQuest.Element($"{questDefName}.{translationKey}{suffix}.slateRef") == chinese.Trim(),
+            $"Missing or inconsistent Chinese shuttle letter {signal}/{field}");
+    }
+}
+
 foreach (string xml in Directory.EnumerateFiles(Path.Combine(repo, "Common"), "*.xml", SearchOption.AllDirectories))
 {
     XElement root = XDocument.Load(xml).Root;
